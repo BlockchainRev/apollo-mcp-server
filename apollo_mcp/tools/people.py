@@ -214,3 +214,88 @@ def register_people_tools(mcp):
             output += f"- **{name}** ({email}) - {title} at {company}\n"
 
         return output[:CHARACTER_LIMIT]
+
+    @mcp.tool()
+    async def contact_create(
+        first_name: str,
+        last_name: str,
+        email: Optional[str] = None,
+        organization_name: Optional[str] = None,
+        title: Optional[str] = None,
+        website_url: Optional[str] = None,
+        direct_phone: Optional[str] = None,
+        mobile_phone: Optional[str] = None,
+        linkedin_url: Optional[str] = None,
+        label_ids: Optional[list[str]] = None,
+        run_dedupe: bool = True,
+    ) -> str:
+        """
+        Create a new contact in your Apollo CRM.
+
+        Use this to save people from Apollo's global database (found via people_search
+        or people_enrich) as contacts in your CRM. Once saved as contacts, they can
+        be added to sequences, lists, and workflows.
+
+        Args:
+            first_name: Contact's first name (required)
+            last_name: Contact's last name (required)
+            email: Contact's email address
+            organization_name: Company name
+            title: Job title
+            website_url: Company website URL
+            direct_phone: Direct phone number
+            mobile_phone: Mobile phone number
+            linkedin_url: LinkedIn profile URL
+            label_ids: List IDs to add contact to immediately
+            run_dedupe: Check for duplicates before creating (default: True)
+
+        Returns:
+            Created contact details with contact ID
+
+        Example:
+            Create a contact from enriched person data:
+            contact_create(
+                first_name="John",
+                last_name="Smith",
+                email="john.smith@company.com",
+                organization_name="Acme Corp",
+                title="VP of Sales"
+            )
+        """
+        # Build params dict - Apollo expects query params, not JSON body
+        params = {
+            "first_name": first_name,
+            "last_name": last_name,
+        }
+
+        if email:
+            params["email"] = email
+        if organization_name:
+            params["organization_name"] = organization_name
+        if title:
+            params["title"] = title
+        if website_url:
+            params["website_url"] = website_url
+        if direct_phone:
+            params["direct_phone"] = direct_phone
+        if mobile_phone:
+            params["mobile_phone"] = mobile_phone
+        if linkedin_url:
+            params["linkedin_url"] = linkedin_url
+        if label_ids:
+            params["label_ids"] = label_ids
+        if run_dedupe:
+            params["run_dedupe"] = "true"
+
+        result = await make_request("POST", "/api/v1/contacts", data=params, use_app_url=True)
+
+        contact = result.get("contact", {})
+        if not contact:
+            return f"Failed to create contact. Response: {truncate_response(result)}"
+
+        contact_id = contact.get("id", "N/A")
+        name = f"{contact.get('first_name', '')} {contact.get('last_name', '')}".strip()
+        email_result = contact.get("email", "N/A")
+        org = contact.get("organization_name", "N/A")
+
+        return f"## Contact Created Successfully\n\n- **Name**: {name}\n- **ID**: `{contact_id}`\n- **Email**: {email_result}\n- **Company**: {org}\n\nThis contact can now be added to sequences and lists using the contact ID."
