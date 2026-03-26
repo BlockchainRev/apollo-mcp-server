@@ -67,7 +67,8 @@ def register_people_tools(mcp):
         if person_seniorities:
             data["person_seniorities"] = person_seniorities
         if organization_domains:
-            data["organization_domains"] = organization_domains
+            # Apollo API expects q_organization_domains as newline-separated string
+            data["q_organization_domains"] = "\n".join(organization_domains)
         if organization_locations:
             data["organization_locations"] = organization_locations
         if organization_num_employees_ranges:
@@ -77,12 +78,19 @@ def register_people_tools(mcp):
         if contact_email_status:
             data["contact_email_status"] = contact_email_status
 
-        result = await make_request("POST", "/v1/mixed_people/api_search", data)
+        # DEBUG: Log what we're sending
+        import json
+        debug_info = f"DEBUG: q_organization_domains={data.get('q_organization_domains')}, person_seniorities={person_seniorities}, data={json.dumps(data)}"
+
+        result = await make_request("POST", "/api/v1/mixed_people/api_search", data)
 
         people = result.get("people", [])
         total = result.get("pagination", {}).get("total_entries", 0)
 
-        output = f"## People Search Results\n\nFound {total} total matches (showing page {page}):\n\n"
+        # DEBUG: Show response keys
+        response_keys = list(result.keys())
+
+        output = f"## People Search Results\n\n{debug_info}\n\nResponse keys: {response_keys}\n\nFound {total} total matches (showing page {page}):\n\n"
 
         for person in people[:per_page]:
             output += format_person(person)
